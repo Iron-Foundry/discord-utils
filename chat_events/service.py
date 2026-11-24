@@ -296,7 +296,9 @@ class ChatEventsService(Service):
         if event_type == "chat":
             if not await self._try_chat_command(data, channel):
                 content = self._chat_message(data)
-                await channel.send(content)
+                await channel.send(
+                    content, allowed_mentions=discord.AllowedMentions.none()
+                )
         else:
             embed = self._build_embed(event_type, data)
             if embed:

@@ -13,6 +13,10 @@ until then.
 
 ## [Unreleased]
 
+### Security
+
+- Clan chat relayed to Discord pings no user, role or `@everyone`, whatever mention text a player types in game
+
 ### Changed
 
 - The integration suite takes its Valkey from the test runner when offered
