@@ -15,6 +15,7 @@ until then.
 
 ### Security
 
+- The locked dependencies take the fixed releases of Pillow (13.0.0), aiohttp, certifi, anyio, urllib3 and multidict.
 - Clan chat relayed to Discord pings no user, role or `@everyone`, whatever mention text a player types in game
 
 ### Changed
