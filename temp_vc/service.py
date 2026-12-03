@@ -21,22 +21,23 @@ class TempVCService(Service):
         self._config: TempVCConfig | None = None
 
     async def initialize(self) -> None:
-        """Load config from DB, ensure tables, and restore trigger channel if missing."""
+        """Load config from DB and ensure tables."""
         await self._repo.ensure_tables()
         self._config = await self._repo.get_config(self._guild.id)
         if self._config is None:
             self._config = TempVCConfig(guild_id=self._guild.id)
-        await self._ensure_trigger()
         logger.info("TempVCService: initialized")
 
     async def post_ready(self) -> None:
         """Called after on_ready with the live guild cache.
 
-        Validates persisted active channels: removes entries whose voice
-        channels no longer exist, and deletes channels that are now empty.
-        The live guild is required because setup_hook only has a REST snapshot
-        without populated voice state or member caches.
+        Restores the trigger channel if it is missing, then validates persisted
+        active channels: removes entries whose voice channels no longer exist,
+        and deletes channels that are now empty. The live guild is required
+        because setup_hook only has a REST snapshot without channels, voice
+        state or members.
         """
+        await self._ensure_trigger()
         if not self._config or not self._config.active_channels:
             return
 

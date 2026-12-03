@@ -15,10 +15,12 @@ until then.
 
 ### Fixed
 
+- The temp VC trigger check runs after the bot connects, against the live guild. It no longer logs "trigger channel missing" and "stored category no longer exists" at every start. A trigger channel deleted while the bot was offline is now recreated.
+
 - A track that Lavalink cannot play no longer empties the queue in seconds. The bot tries the track once more from SoundCloud, then plays the next track. Three failed tracks in a row stop playback and keep the queue.
 - The play history and the play stats no longer count a failed track as played. A track loop no longer replays a failed track.
 - The activity feed shows "could not play" for each failed track. A stuck track gets the same treatment as a failed one.
-- The log writes `Music: playing` only when Lavalink starts the audio. The play request writes `Music: requested`, so a count of `playing` lines is a count of tracks that started.
+- The log writes `Music: played` only when a track finishes. The play request writes `Music: requested`. Lavalink sends its start event before a track can fail, so a count of `played` lines is a count of tracks that played.
 
 ### Security
 
