@@ -13,8 +13,8 @@ from loguru import logger
 from valkey.asyncio import Valkey
 
 from music.activity import ActivityFeed
-from music.history import PLAYED, SKIPPED, PlayHistory
-from music.models import LoopMode, Track
+from music.history import SKIPPED, PlayHistory
+from music.models import Track
 from music.naming import NameLookup, stamp_requesters
 from music.queue import TrackQueue
 from music.resolve import (
@@ -26,11 +26,6 @@ from music.resolve import (
 from music.state import SessionState
 from music.stats import StatsStream
 from music.transport import Transport
-
-# Lavalink reports why a track ended. "replaced" and "stopped" are our own
-# doing - skip and stop already decided what happens next - so only the reasons
-# that mean the track ran out advance the queue.
-ADVANCING_REASONS = frozenset({"finished", "loadFailed"})
 
 
 class MusicSession(Transport):
@@ -52,10 +47,19 @@ class MusicSession(Transport):
         self.activity = ActivityFeed(valkey, voice_channel_id, names)
         self.stats = StatsStream(valkey, guild_id)
         self.history = PlayHistory(valkey, voice_channel_id, self.stats)
+        self.failed_in_a_row = 0
 
     @property
     def node(self) -> wavelink.Node:
         return self.player.node
+
+    @property
+    def bot_id(self) -> int:
+        """The player bot's user id, the actor of what the bot does itself."""
+        user = self.player.client.user
+        if user is None:
+            raise RuntimeError("The player bot has no logged-in user")
+        return user.id
 
     async def search(
         self, query: str, *, requester_id: int, source: str | None = None
@@ -94,23 +98,7 @@ class MusicSession(Transport):
             await self.state.set_current(None)
             await self.changed()
             return None
-        return await self._play(track)
-
-    async def advance(self, reason: str) -> Track | None:
-        """React to a track ending, honouring the loop mode."""
-        if reason not in ADVANCING_REASONS:
-            return None
-
-        current = await self.state.current()
-        if current is not None:
-            await self.history.record(current, PLAYED, current.length_ms)
-
-        mode = await self.state.loop()
-        if mode is LoopMode.TRACK and current is not None:
-            return await self._play(current)
-        if mode is LoopMode.QUEUE and current is not None:
-            await self.queue.add([current])
-        return await self.play_next()
+        return await self.play(track)
 
     async def skip(self, actor_id: int) -> Track | None:
         """Drop the current track and play the next one."""
@@ -131,10 +119,17 @@ class MusicSession(Transport):
         target = tracks[index]
         await self.queue.replace(tracks[index + 1 :])
         await self.activity.push(actor_id, "jumped to", target.title)
-        return await self._play(target)
+        return await self.play(target)
 
-    async def _play(self, track: Track) -> Track:
+    async def play(self, track: Track) -> Track:
+        """Find the audio for a track and play it."""
         playable, played_source = await resolve_playback(track, node=self.node)
+        return await self.start(track, playable, played_source)
+
+    async def start(
+        self, track: Track, playable: wavelink.Playable, played_source: str
+    ) -> Track:
+        """Play audio already found for a track, and make it the current track."""
         track.played_source = played_source
         # A track saved without cover art can only recover one from the audio
         # that was just resolved for it, so this is the moment to take it.
@@ -142,7 +137,7 @@ class MusicSession(Transport):
         await self.player.play(playable, volume=await self.state.volume())
         await self.state.set_current(track)
         logger.info(
-            "Music: playing {!r} from {} in channel {}",
+            "Music: requested {!r} from {} in channel {}",
             track.title,
             played_source,
             self.voice_channel_id,

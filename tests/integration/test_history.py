@@ -8,18 +8,14 @@ it never grows without bound, and that it dies with the session.
 
 from __future__ import annotations
 
-from typing import Any, cast
-
 import pytest
-import wavelink
 from valkey.asyncio import Valkey
 
 from music import keys
-from music import session as session_module
 from music.history import HISTORY_LIMIT, PLAYED, SKIPPED, PlayHistory
-from music.models import Track
 from music.session import MusicSession
 from music.stats import StatsStream
+from music.track_end import FINISHED, advance
 from music.valkey_io import resolve
 from tests.factories import make_track
 
@@ -27,39 +23,6 @@ pytestmark = pytest.mark.integration
 
 CHANNEL = 4242
 GUILD = 1234
-
-
-class FakePlayer:
-    def __init__(self) -> None:
-        self.node = cast(wavelink.Node, object())
-        self.playing = False
-        self.position = 0
-
-    async def play(self, playable: Any, volume: int | None = None, **_: Any) -> Any:
-        self.playing = True
-        return playable
-
-    async def stop(self, *, force: bool = True) -> None:
-        self.playing = False
-
-    async def set_volume(self, value: int = 100, /) -> None:
-        return None
-
-
-@pytest.fixture
-def player() -> FakePlayer:
-    return FakePlayer()
-
-
-@pytest.fixture
-def session(
-    valkey: Valkey, player: FakePlayer, monkeypatch: pytest.MonkeyPatch
-) -> MusicSession:
-    async def fake_resolve(track: Track, *, node: Any) -> tuple[Any, str]:
-        return track.to_playable(), "youtube"
-
-    monkeypatch.setattr(session_module, "resolve_playback", fake_resolve)
-    return MusicSession(valkey, cast(wavelink.Player, player), CHANNEL, GUILD)
 
 
 @pytest.fixture
@@ -70,7 +33,7 @@ def history(valkey: Valkey) -> PlayHistory:
 async def test_a_finished_track_lands_in_the_history(session: MusicSession) -> None:
     await session.queue.add([make_track(identifier="t0")])
     await session.play_next()
-    await session.advance("finished")
+    await advance(session, FINISHED)
 
     entries = await session.history.recent()
     assert [entry.track.identifier for entry in entries] == ["t0"]

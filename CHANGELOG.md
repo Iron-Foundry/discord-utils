@@ -13,6 +13,13 @@ until then.
 
 ## [Unreleased]
 
+### Fixed
+
+- A track that Lavalink cannot play no longer empties the queue in seconds. The bot tries the track once more from SoundCloud, then plays the next track. Three failed tracks in a row stop playback and keep the queue.
+- The play history and the play stats no longer count a failed track as played. A track loop no longer replays a failed track.
+- The activity feed shows "could not play" for each failed track. A stuck track gets the same treatment as a failed one.
+- The log writes `Music: playing` only when Lavalink starts the audio. The play request writes `Music: requested`, so a count of `playing` lines is a count of tracks that started.
+
 ### Security
 
 - The locked dependencies take the fixed releases of Pillow (13.0.0), aiohttp, certifi, anyio, urllib3 and multidict.

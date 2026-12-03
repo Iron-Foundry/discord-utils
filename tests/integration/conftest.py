@@ -1,4 +1,4 @@
-"""Real-Valkey fixtures for the music pool.
+"""Real-Valkey fixtures for the music pool, and sessions over that Valkey.
 
 Leases are Valkey semantics - SET NX, TTLs, set membership, compare-and-delete
 Lua - so mocking the client would only test the mock. Selected under
@@ -8,18 +8,32 @@ The instance comes from the test runner (`TEST_VALKEY_URI`, one container shared
 by every module) when it supplies one, and from a throwaway testcontainer
 otherwise. Each worker takes its own logical database, counting down from 15 so
 it never lands on the low indices the api-backend suite uses.
+
+A session test replaces Lavalink with a fake player. The queue, the state hash
+and the event stream stay real.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
+from typing import Any, cast
 from urllib.parse import urlsplit, urlunsplit
 
 import pytest
+import wavelink
 from valkey.asyncio import Valkey
 
+from music import session as session_module
+from music.models import Track
+from music.naming import NameLookup
+from music.session import MusicSession
+from tests.fake_player import FakePlayer
+
 pytestmark = pytest.mark.integration
+
+CHANNEL = 999
+GUILD = 1234
 
 _docker = pytest.importorskip("docker")
 _tc = pytest.importorskip("testcontainers.core.container")
@@ -74,3 +88,32 @@ async def valkey(valkey_uri: str) -> AsyncGenerator[Valkey]:
     finally:
         await client.flushdb()
         await client.aclose()
+
+
+@pytest.fixture
+def player() -> FakePlayer:
+    return FakePlayer()
+
+
+@pytest.fixture
+def make_session(
+    valkey: Valkey, player: FakePlayer, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., MusicSession]:
+    """Sessions over the real Valkey, with playback resolution faked out."""
+
+    async def fake_resolve(track: Track, *, node: Any) -> tuple[Any, str]:
+        return track.to_playable(), "youtube"
+
+    monkeypatch.setattr(session_module, "resolve_playback", fake_resolve)
+
+    def build(names: NameLookup | None = None) -> MusicSession:
+        return MusicSession(
+            valkey, cast(wavelink.Player, player), CHANNEL, GUILD, names
+        )
+
+    return build
+
+
+@pytest.fixture
+def session(make_session: Callable[..., MusicSession]) -> MusicSession:
+    return make_session()

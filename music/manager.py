@@ -9,7 +9,6 @@ rather than whichever node the Pool would have picked.
 from __future__ import annotations
 
 import discord
-import wavelink
 from loguru import logger
 from valkey.asyncio import Valkey
 
@@ -19,6 +18,7 @@ from music.node_cache import NodeCache
 from music.nodes import IDLE_TIMEOUT_SECONDS, player_class
 from music.notify import publish_closed, publish_state, with_state_publish
 from music.panel import PanelController, attach_panel
+from music.player_events import PlayerEvents
 from music.playlists import PlaylistClient
 from music.pool import BotPool
 from music.session import MusicSession
@@ -45,6 +45,7 @@ class SessionManager:
         self._nodes = NodeCache(lavalink_uri, lavalink_password)
         self._sessions: dict[int, MusicSession] = {}
         self._panels: dict[int, PanelController] = {}
+        self._events = PlayerEvents(self._sessions, self.close)
 
     def get(self, voice_channel_id: int) -> MusicSession | None:
         return self._sessions.get(voice_channel_id)
@@ -87,8 +88,7 @@ class SessionManager:
         names = guild_lookup(self._guild)
         session = MusicSession(self._valkey, player, channel.id, self._guild.id, names)
         self._sessions[channel.id] = session
-        client.track_end_handler = self._on_track_end
-        client.inactive_handler = self._on_inactive
+        self._events.attach(client)
         # The roster is synced before the panel exists, because the panel's own
         # controls read it to decide who may press them.
         await VoiceRoster(self._valkey, channel.id).sync(human_ids(channel))
@@ -128,19 +128,3 @@ class SessionManager:
     async def close_all(self) -> None:
         for voice_channel_id in list(self._sessions):
             await self.close(voice_channel_id)
-
-    async def _on_track_end(self, payload: wavelink.TrackEndEventPayload) -> None:
-        session = self._session_for(payload.player)
-        if session is not None:
-            await session.advance(payload.reason)
-
-    async def _on_inactive(self, player: wavelink.Player) -> None:
-        session = self._session_for(player)
-        if session is not None:
-            logger.info("Music: channel {} went idle", session.voice_channel_id)
-            await self.close(session.voice_channel_id)
-
-    def _session_for(self, player: wavelink.Player | None) -> MusicSession | None:
-        if player is None:
-            return None
-        return self._sessions.get(player.channel.id)

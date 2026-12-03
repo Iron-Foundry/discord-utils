@@ -8,85 +8,19 @@ audio. The queue, the state hash and the event stream are all real.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import pytest
-import wavelink
 from valkey.asyncio import Valkey
 
 from music import keys
-from music import session as session_module
-from music.models import LoopMode, Track
-from music.naming import NameLookup
+from music.models import LoopMode
 from music.session import MusicSession
-from music.stats import TRACK_PLAYED, TRACK_SKIPPED
+from music.stats import TRACK_SKIPPED
 from tests.factories import make_track
+from tests.fake_player import FakePlayer
 
 pytestmark = pytest.mark.integration
-
-CHANNEL = 999
-GUILD = 1234
-
-
-class FakePlayer:
-    """Records what the session asked Lavalink to do."""
-
-    def __init__(self) -> None:
-        self.node = cast(wavelink.Node, object())
-        self.played: list[str] = []
-        self.playing = False
-        self.position = 0
-        self.volume: int | None = None
-        self.paused: bool | None = None
-        self.stopped = False
-
-    async def play(self, playable: Any, volume: int | None = None, **_: Any) -> Any:
-        self.played.append(playable.identifier)
-        self.playing = True
-        self.volume = volume
-        return playable
-
-    async def stop(self, *, force: bool = True) -> None:
-        self.stopped = True
-        self.playing = False
-
-    async def pause(self, value: bool, /) -> None:
-        self.paused = value
-
-    async def seek(self, position: int = 0, /) -> None:
-        self.position = position
-
-    async def set_volume(self, value: int = 100, /) -> None:
-        self.volume = value
-
-
-@pytest.fixture
-def player() -> FakePlayer:
-    return FakePlayer()
-
-
-@pytest.fixture
-def make_session(
-    valkey: Valkey, player: FakePlayer, monkeypatch: pytest.MonkeyPatch
-) -> Callable[..., MusicSession]:
-    """Sessions over the real Valkey, with playback resolution faked out."""
-
-    async def fake_resolve(track: Track, *, node: Any) -> tuple[Any, str]:
-        return track.to_playable(), "youtube"
-
-    monkeypatch.setattr(session_module, "resolve_playback", fake_resolve)
-
-    def build(names: NameLookup | None = None) -> MusicSession:
-        return MusicSession(
-            valkey, cast(wavelink.Player, player), CHANNEL, GUILD, names
-        )
-
-    return build
-
-
-@pytest.fixture
-def session(make_session: Callable[..., MusicSession]) -> MusicSession:
-    return make_session()
 
 
 async def test_play_next_records_where_the_audio_came_from(
@@ -119,66 +53,6 @@ async def test_play_next_on_an_empty_queue_clears_the_current_track(
 
     assert await session.play_next() is None
     assert await session.state.current() is None
-
-
-async def test_advance_plays_the_next_track_when_loop_is_off(
-    session: MusicSession, player: FakePlayer
-) -> None:
-    await session.queue.add([make_track(identifier=f"t{i}") for i in range(2)])
-    await session.play_next()
-
-    await session.advance("finished")
-    assert player.played == ["t0", "t1"]
-    assert await session.queue.length() == 0
-
-
-async def test_advance_repeats_the_track_when_looping_a_track(
-    session: MusicSession, player: FakePlayer
-) -> None:
-    await session.queue.add([make_track(identifier="t0"), make_track(identifier="t1")])
-    await session.play_next()
-    await session.state.set_loop(LoopMode.TRACK)
-
-    await session.advance("finished")
-    assert player.played == ["t0", "t0"]
-    # The rest of the queue is untouched by a track loop.
-    assert await session.queue.length() == 1
-
-
-async def test_advance_recycles_the_track_when_looping_the_queue(
-    session: MusicSession, player: FakePlayer
-) -> None:
-    await session.queue.add([make_track(identifier="t0"), make_track(identifier="t1")])
-    await session.play_next()
-    await session.state.set_loop(LoopMode.QUEUE)
-
-    await session.advance("finished")
-    assert player.played == ["t0", "t1"]
-    assert [track.identifier for track in await session.queue.all()] == ["t0"]
-
-
-async def test_advance_ignores_reasons_we_caused_ourselves(
-    session: MusicSession, player: FakePlayer
-) -> None:
-    await session.queue.add([make_track(identifier=f"t{i}") for i in range(2)])
-    await session.play_next()
-
-    # "replaced" is what skip produces - it has already chosen the next track.
-    assert await session.advance("replaced") is None
-    assert await session.advance("stopped") is None
-    assert player.played == ["t0"]
-
-
-async def test_advance_emits_a_played_event(
-    session: MusicSession, valkey: Valkey
-) -> None:
-    await session.queue.add([make_track(identifier="t0", length=1000)])
-    await session.play_next()
-    await session.advance("finished")
-
-    entries = await valkey.xrange(keys.EVENTS)
-    events = [_field(entry, "event") for entry in entries]
-    assert TRACK_PLAYED in events
 
 
 async def test_skip_plays_the_next_track_and_records_a_skip(
