@@ -28,22 +28,9 @@ class PlayerEvents:
 
     def attach(self, client: PlayerClient) -> None:
         """Send this player bot's playback events to these handlers."""
-        client.track_start_handler = self.track_start
         client.track_end_handler = self.track_end
         client.track_stuck_handler = self.track_stuck
         client.inactive_handler = self.inactive
-
-    async def track_start(self, payload: wavelink.TrackStartEventPayload) -> None:
-        """Log a play when Lavalink starts the audio, never at the request."""
-        session = self._session_for(payload.player)
-        if session is None:
-            return
-        logger.info(
-            "Music: playing {!r} from {} in channel {}",
-            payload.track.title,
-            payload.track.source,
-            session.voice_channel_id,
-        )
 
     async def track_end(self, payload: wavelink.TrackEndEventPayload) -> None:
         session = self._session_for(payload.player)

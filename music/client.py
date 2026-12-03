@@ -36,17 +36,12 @@ class PlayerClient(discord.Client):
         self.login_task: asyncio.Task[None] | None = None
         # wavelink dispatches its events onto the client that owns the node, so
         # these are how the session manager hears about this bot's playback.
-        self.track_start_handler: EventHandler | None = None
         self.track_end_handler: EventHandler | None = None
         self.track_stuck_handler: EventHandler | None = None
         self.inactive_handler: EventHandler | None = None
 
     async def on_ready(self) -> None:
         logger.info("MusicPool: bot {} logged in as {}", self.bot_index, self.user)
-
-    async def on_wavelink_track_start(self, payload: Any) -> None:
-        if self.track_start_handler is not None:
-            await self.track_start_handler(payload)
 
     async def on_wavelink_track_end(self, payload: Any) -> None:
         if self.track_end_handler is not None:

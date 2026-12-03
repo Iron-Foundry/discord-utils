@@ -40,6 +40,14 @@ async def advance(session: MusicSession, reason: str) -> Track | None:
     current = await session.state.current()
     if current is not None:
         await session.history.record(current, PLAYED, current.length_ms)
+        # Lavalink sends its start event before a track can fail, so only a
+        # finished track proves that audio played.
+        logger.info(
+            "Music: played {!r} from {} in channel {}",
+            current.title,
+            current.played_source,
+            session.voice_channel_id,
+        )
 
     mode = await session.state.loop()
     if mode is LoopMode.TRACK and current is not None:

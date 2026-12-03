@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 import wavelink
+from loguru import logger
 from valkey.asyncio import Valkey
 
 from music import keys
@@ -104,6 +105,26 @@ async def test_a_finished_track_counts_as_played(
 
     await advance(session, FINISHED)
     assert TRACK_PLAYED.encode() in await stream_events(valkey)
+
+
+async def test_only_a_finished_track_logs_a_play(
+    session: MusicSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub_search(monkeypatch)
+    failed = make_track(identifier="t0", title="Failed")
+    finished = make_track(identifier="t1", title="Finished")
+    await start_queue(session, failed, finished)
+    lines: list[str] = []
+    sink = logger.add(lambda message: lines.append(str(message)), format="{message}")
+    try:
+        await advance(session, LOAD_FAILED)
+        await advance(session, FINISHED)
+    finally:
+        logger.remove(sink)
+
+    plays = [line for line in lines if line.startswith("Music: played")]
+    channel = session.voice_channel_id
+    assert plays == [f"Music: played 'Finished' from youtube in channel {channel}\n"]
 
 
 async def test_a_failed_track_plays_from_soundcloud(
