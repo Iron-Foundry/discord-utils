@@ -30,7 +30,7 @@ until then.
 - The level up icon is the OSRSClans skill icon, and the league icon is the Leagues VI icon.
 - A message in the relay channel is removed and reposted in its own blurple container with a Discord to OSRS logo, and api-backend sends it to the game. A sender with no linked RSN is refused by direct message, and nothing is sent.
 - Rank icons are application emojis named `rank_<rank>`, uploaded at start for each rank the users table or the ClanSocket roster holds. Each icon is the OSRSClans `ClanRankIcons` sprite, re-encoded to PNG, because Discord draws a WebP emoji's transparency wrongly. Pillow does the re-encode.
-- `!kc`, `!level` and `!clues` find a metric by the aliases of the RuneLite Chat Commands plugin and the WOM display names, read from the shared `wom_metric_names` table that api-backend fills. The answers use the WOM names, such as "Clue Scrolls (Easy)". A boss wom.py does not know, such as Herbiboar, has no answer. The table must be filled (`./run sync-wom-names`) before the commands answer. Adds wom-py.
+- `!kc`, `!level` and `!clues` find a metric by the aliases of the RuneLite Chat Commands plugin and the WOM display names, read from the shared `wom_metric_names` table that api-backend fills. The answers use the WOM names, such as "Clue Scrolls (Easy)". A boss wom.py does not know, such as Herbiboar, has no answer. api-backend fills the table at its first start with each wom.py pin. Adds wom-py.
 
 ### Fixed
 
