@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from chat_events.metric_names import MetricIndex, MetricName, metric_index
 from chat_events.models import ClanEventsConfig
 from core.db import engine as db_engine
 from core.db.models import ClanEventsConfig as ClanEventsConfigORM
-from core.db.models import User
+from core.db.models import User, WomMetricName
 
 
 class PgChatEventsRepository:
@@ -56,3 +58,20 @@ class PgChatEventsRepository:
         if row is None or not row.rsn:
             return None
         return row.rsn, row.clan_rank
+
+    async def known_ranks(self) -> set[str]:
+        """Every clan rank a linked member holds, from the shared users table."""
+        async with self._sf() as session:
+            ranks = await session.scalars(
+                select(User.clan_rank).where(User.clan_rank.is_not(None)).distinct()
+            )
+        return {rank for rank in ranks if rank}
+
+    async def get_metric_index(self) -> MetricIndex:
+        """The WOM metric names and aliases api-backend's sync job stored."""
+        async with self._sf() as session:
+            rows = (await session.scalars(select(WomMetricName))).all()
+        return metric_index(
+            MetricName(r.metric, r.kind, r.display_name, tuple(r.aliases or ()))
+            for r in rows
+        )

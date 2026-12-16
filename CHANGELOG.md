@@ -13,6 +13,25 @@ until then.
 
 ## [Unreleased]
 
+### Removed
+
+- The `/otw` Of The Week image command and the `imagegen` package with its fonts, icons and background. Another project now owns this system.
+- The ANSI code block relay of clan chat, one message per line.
+- The TrackScape login and logout lines (`presence.py`), with the `foundry:ws_presence` channel they read.
+- The clan event embeds (`broadcast_embeds.py`, `loot_embeds.py`, `progress_embeds.py`, `clan_embeds.py`) and their OSRS Wiki skill icons.
+- `chat_events/data/bosses.toml`, `skills.toml` and the clue tier table. Their Foundry-only aliases, such as "bryo", "krak" and "todt", no longer answer.
+
+### Changed
+
+- Game clan chat reaches Discord as one Components V2 container in the clan gold accent, edited in place, at most once every 3 seconds. Each line is the member's rank icon, the bold RSN and the text. A container holds 25 lines, or the lines of 1 minute from its first line, and a clan broadcast or a chat command answer closes it. Its foot is the message count and the starting minute as a Discord timestamp.
+- Clan events reach Discord as one gold Components V2 container per minute, edited in place, in place of one embed each. Each event is its kind, the member's rank icon and bold RSN, its line, and the facts of the member's matching ClanSocket frame: the price and kill count, the xp, the quest count or the task points. Art is the OSRSClans item image, skill sprite or boss and pet still, and a quest shows its Wiki reward scroll. A container splits before the 40-component or 3900-character cap, and a chat line closes it. A league world event adds "Leagues world" to the foot. A PK kill shows the white PK skull, and a PK death names the member who died, "was defeated by", with the red skull.
+- Every 30 minutes the relay channel gets an online status message: one gold container with the count of members online with ClanSocket since the last message, the count of hidden members, and each named member with the rank icon, highest rank first. The message closes the open chat and event containers. No message posts when nobody was online.
+- A hardcore death posts its own dark red container with Final Stats images in the game's style, 1260 px wide, one per row: levels and xp, every boss kill count with zeros kept, the combat achievement tiers, the clues per tier, and the notable items with the rarest collection log items. Skills, kill counts and clues come from Wise Old Man, and the rest from api-backend. When a source does not answer, the death shows as a plain event line.
+- The level up icon is the OSRSClans skill icon, and the league icon is the Leagues VI icon.
+- A message in the relay channel is removed and reposted in its own blurple container with a Discord to OSRS logo, and api-backend sends it to the game. A sender with no linked RSN is refused by direct message, and nothing is sent.
+- Rank icons are application emojis named `rank_<rank>`, uploaded at start for each rank the users table or the ClanSocket roster holds. Each icon is the OSRSClans `ClanRankIcons` sprite, re-encoded to PNG, because Discord draws a WebP emoji's transparency wrongly. Pillow does the re-encode.
+- `!kc`, `!level` and `!clues` find a metric by the aliases of the RuneLite Chat Commands plugin and the WOM display names, read from the shared `wom_metric_names` table that api-backend fills. The answers use the WOM names, such as "Clue Scrolls (Easy)". A boss wom.py does not know, such as Herbiboar, has no answer. The table must be filled (`./run sync-wom-names`) before the commands answer. Adds wom-py.
+
 ### Fixed
 
 - The temp VC trigger check runs after the bot connects, against the live guild. It no longer logs "trigger channel missing" and "stored category no longer exists" at every start. A trigger channel deleted while the bot was offline is now recreated.

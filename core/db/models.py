@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import BigInteger, Boolean, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TIMESTAMP
 
@@ -80,3 +80,14 @@ class User(Base):
     discord_user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     rsn: Mapped[str | None] = mapped_column(Text)
     clan_rank: Mapped[str | None] = mapped_column(Text)
+
+
+class WomMetricName(Base):
+    """Read-only view of the shared wom_metric_names table (owned by api-backend)."""
+
+    __tablename__ = "wom_metric_names"
+
+    metric: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    display_name: Mapped[str] = mapped_column(Text)
+    aliases: Mapped[list[str]] = mapped_column(ARRAY(Text))

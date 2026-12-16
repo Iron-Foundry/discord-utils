@@ -6,13 +6,8 @@ from typing import Any
 
 import discord
 
-from chat_events.lookups import (
-    all_clue_tiers,
-    resolve_boss,
-    resolve_clue_tier,
-    resolve_skill,
-)
-from chat_events.wiki_images import skill_icon_url
+from chat_events.event_art import skill_sprite
+from chat_events.metric_names import CLUE_ALL, MetricIndex
 
 
 def _notice(description: str) -> discord.Embed:
@@ -31,12 +26,14 @@ def _rank_text(rank: int) -> str:
     return f"#{rank:,}" if rank > 0 else "Unranked"
 
 
-def kc_embed(rsn: str, query: str, player: dict[str, Any] | None) -> discord.Embed:
+def kc_embed(
+    rsn: str, query: str, player: dict[str, Any] | None, names: MetricIndex
+) -> discord.Embed:
     """Return the kill count embed for a boss query."""
-    boss = resolve_boss(query)
+    boss = names.boss(query)
     if boss is None:
         return _notice(f"No boss found matching **{query}**.")
-    wom_key, display_name, wom_section = boss
+    wom_key, display_name, wom_section = boss.metric, boss.display_name, boss.section
     display_rsn = _display_rsn(rsn, player)
     if player is None:
         return _notice(f"**{display_rsn}** not found on WiseOldMan.")
@@ -64,22 +61,25 @@ def kc_embed(rsn: str, query: str, player: dict[str, Any] | None) -> discord.Emb
     return embed
 
 
-def clue_embed(rsn: str, query: str, player: dict[str, Any] | None) -> discord.Embed:
-    """Return the clue count embed. The 'total'/'all' tier shows each tier."""
+def clue_embed(
+    rsn: str, query: str, player: dict[str, Any] | None, names: MetricIndex
+) -> discord.Embed:
+    """Return the clue count embed. The all-tiers query shows each tier."""
     display_rsn = _display_rsn(rsn, player)
     if player is None:
         return _notice(f"**{display_rsn}** not found on WiseOldMan.")
-    tier = resolve_clue_tier(query)
+    tier = names.clue_tier(query)
     if tier is None:
         return _notice(f"No clue tier found matching **{query}**.")
 
-    wom_key, display_name = tier
+    wom_key, display_name = tier.metric, tier.display_name
     activities: dict[str, Any] = _snapshot(player).get("activities") or {}
     embed = discord.Embed(color=discord.Color.from_rgb(139, 90, 43))
     embed.set_footer(text="WiseOldMan")
-    if wom_key == "clue_scrolls_all":
-        embed.set_author(name=f"Clue Scrolls - {display_rsn}")
-        for tier_key, tier_label in all_clue_tiers():
+    if wom_key == CLUE_ALL:
+        embed.set_author(name=f"{display_name} - {display_rsn}")
+        for single in names.single_clue_tiers():
+            tier_key, tier_label = single.metric, single.display_name
             score: int = (activities.get(tier_key) or {}).get("score") or 0
             value = f"{score:,}" if score > 0 else "0"
             embed.add_field(name=tier_label, value=value, inline=True)
@@ -98,12 +98,14 @@ def clue_embed(rsn: str, query: str, player: dict[str, Any] | None) -> discord.E
     return embed
 
 
-def level_embed(rsn: str, query: str, player: dict[str, Any] | None) -> discord.Embed:
+def level_embed(
+    rsn: str, query: str, player: dict[str, Any] | None, names: MetricIndex
+) -> discord.Embed:
     """Return the skill level embed for a skill query."""
-    skill_key = resolve_skill(query)
-    if skill_key is None:
+    found = names.skill(query)
+    if found is None:
         return _notice(f"No skill found matching **{query}**.")
-    display_skill = skill_key.capitalize()
+    skill_key, display_skill = found.metric, found.display_name
     display_rsn = _display_rsn(rsn, player)
     if player is None:
         return _notice(f"**{display_rsn}** not found on WiseOldMan.")
@@ -115,7 +117,9 @@ def level_embed(rsn: str, query: str, player: dict[str, Any] | None) -> discord.
 
     embed = discord.Embed(color=discord.Color.blue())
     embed.set_author(name=f"{display_skill} - {display_rsn}")
-    embed.set_thumbnail(url=skill_icon_url(display_skill))
+    icon = skill_sprite(skill_key)
+    if icon:
+        embed.set_thumbnail(url=icon)
     if level < 0:
         embed.description = "No data on WiseOldMan."
         embed.color = discord.Color.greyple()

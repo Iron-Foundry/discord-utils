@@ -67,7 +67,6 @@ All configuration is read from a `.env` file in the project root.
 |---|---|
 | `/tempvc` | Configure temporary voice channels - trigger channel setup and GIM group management. |
 | `/whitelist` | Manage your temporary voice channel whitelist. |
-| `/otw` | Generate a styled OSRS Of The Week image for one, two, or three categories. |
 | `/chatevents` | Configure the channel for clan event and chat relay messages. |
 | `/clanstats` | Post clan statistics. |
 | `/roleall` | Bulk role assignment. |
@@ -85,7 +84,7 @@ Music commands register at the top level (not under a `/music` group) and only w
 ```
 core/
   discord_client.py   - DiscordClient: event handling and startup orchestration
-  service_loader.py   - async functions that initialise each service; OTW registered after
+  service_loader.py   - async functions that initialise each service
   command_handler.py  - CommandHandler singleton, owns the slash-command tree
   config.py           - ConfigInterface, env-var access
   service_base.py     - Service abstract base class
@@ -94,10 +93,8 @@ core/
   db/                 - PostgreSQL engine and session management
 
 command_infra/        - checks, /help registry, and the standalone commands
-                        (otw, clanstats, roleall, testevent)
+                        (clanstats, roleall, testevent)
 temp_vc/              - Temporary voice channel service and repository
-imagegen/             - PIL-based image renderer for OTW images
-  assets/             - Fonts, skill/boss icons, and background image
 music/                - Lavalink v4 music service: player-bot pool, queue, playlists,
                         panel views, and the Valkey bridge to api-backend
 chat_events/          - Clan event and chat relay

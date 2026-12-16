@@ -42,32 +42,6 @@ async def load_temp_vc_service(
     return service
 
 
-def _register_otw_commands(
-    guild: discord.Guild,
-    tree: app_commands.CommandTree,
-    registry: HelpRegistry,
-) -> None:
-    """Register the /otw command (stateless, no DB) and its help entry."""
-    from command_infra.help_registry import HelpEntry, HelpGroup
-    from command_infra.otw import make_otw_command
-
-    tree.add_command(make_otw_command(), guild=guild)
-    registry.add_group(
-        HelpGroup(
-            name="otw",
-            description="Generate Of The Week announcement images",
-            commands=[
-                HelpEntry(
-                    "/otw <date> [skill] [boss] [raid]",
-                    "Generate a Skill/Boss/Raid of the Week image",
-                    "Staff",
-                ),
-            ],
-        )
-    )
-    logger.info("OTW command registered")
-
-
 def _load_help_command(
     guild: discord.Guild,
     tree: app_commands.CommandTree,
@@ -124,6 +98,7 @@ async def load_chat_events_service(
     tree: app_commands.CommandTree,
     valkey_uri: str,
     client: DiscordClient,
+    api_url: str,
 ) -> ChatEventsService:
     """Initialise the chat events service and register its slash commands."""
     from valkey.asyncio import Valkey
@@ -136,7 +111,11 @@ async def load_chat_events_service(
     repo = PgChatEventsRepository(session_factory=get_session_factory())
     valkey = Valkey.from_url(valkey_uri)
     service = ChatEventsService(
-        guild=guild, repo=repo, valkey=valkey, valkey_uri=valkey_uri, client=client
+        guild=guild,
+        repo=repo,
+        valkey=valkey,
+        client=client,
+        api_url=api_url,
     )
     await service.initialize()
 
@@ -200,7 +179,7 @@ async def load_all_services(
     """Load all services in parallel, then register stateless commands and /help."""
     temp_vc, clan_events, music = await asyncio.gather(
         load_temp_vc_service(guild, tree, registry, client),
-        load_chat_events_service(guild, tree, valkey_uri, client),
+        load_chat_events_service(guild, tree, valkey_uri, client, api_url),
         load_music_service(
             guild,
             tree,
@@ -214,7 +193,6 @@ async def load_all_services(
             service_key,
         ),
     )
-    _register_otw_commands(guild, tree, registry)
     _register_roleall_command(guild, tree, registry)
     _register_clan_stats_commands(guild, tree, registry)
     _register_test_event_command(guild, tree, registry)
