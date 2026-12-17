@@ -28,12 +28,13 @@ until then.
 - Every 30 minutes the relay channel gets an online status message: one gold container with the count of members online with ClanSocket since the last message, the count of hidden members, and each named member with the rank icon, highest rank first. The message closes the open chat and event containers. No message posts when nobody was online.
 - A hardcore death posts its own dark red container with Final Stats images in the game's style, 1260 px wide, one per row: levels and xp, every boss kill count with zeros kept, the combat achievement tiers, the clues per tier, and the notable items with the rarest collection log items. Skills, kill counts and clues come from Wise Old Man, and the rest from api-backend. When a source does not answer, the death shows as a plain event line.
 - The level up icon is the OSRSClans skill icon, and the league icon is the Leagues VI icon.
-- A message in the relay channel is removed and reposted in its own blurple container with a Discord to OSRS logo, and api-backend sends it to the game. A sender with no linked RSN is refused by direct message, and nothing is sent.
+- A message in the relay channel is removed and reposted as a line of the game chat container, and api-backend sends it to the game. The line opens with the Discord icon in place of a rank icon. The icon is the application emoji `discord`, uploaded at start when the application lacks it. A sender with no linked RSN is refused by direct message, and nothing is sent.
 - Rank icons are application emojis named `rank_<rank>`, uploaded at start for each rank the users table or the ClanSocket roster holds. Each icon is the OSRSClans `ClanRankIcons` sprite, re-encoded to PNG, because Discord draws a WebP emoji's transparency wrongly. Pillow does the re-encode.
 - `!kc`, `!level` and `!clues` find a metric by the aliases of the RuneLite Chat Commands plugin and the WOM display names, read from the shared `wom_metric_names` table that api-backend fills. The answers use the WOM names, such as "Clue Scrolls (Easy)". A boss wom.py does not know, such as Herbiboar, has no answer. api-backend fills the table at its first start with each wom.py pin. Adds wom-py.
 
 ### Fixed
 
+- A relay channel message sent to the game carries its Discord `message_id`. api-backend uses it to send the message once, not once for each worker.
 - The temp VC trigger check runs after the bot connects, against the live guild. It no longer logs "trigger channel missing" and "stored category no longer exists" at every start. A trigger channel deleted while the bot was offline is now recreated.
 
 - A track that Lavalink cannot play no longer empties the queue in seconds. The bot tries the track once more from SoundCloud, then plays the next track. Three failed tracks in a row stop playback and keep the queue.

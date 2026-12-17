@@ -11,12 +11,11 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Callable
-from pathlib import Path
 
 import discord
 from loguru import logger
 
-from chat_events.relay_container import LOGO_FILE, OpenContainer
+from chat_events.relay_container import OpenContainer
 
 EDIT_GAP_SECONDS = 3.0
 
@@ -29,13 +28,11 @@ class RelayStream[T]:
         channel: ChannelGetter,
         build_view: Callable[[OpenContainer[T]], discord.ui.LayoutView],
         needs_new: Callable[[OpenContainer[T], float, T], bool],
-        logo: Path | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._channel = channel
         self._build_view = build_view
         self._needs_new = needs_new
-        self._logo = logo
         self._clock = clock
         self._open: OpenContainer[T] | None = None
         self._message: discord.Message | None = None
@@ -104,9 +101,6 @@ class RelayStream[T]:
         if self._message is not None:
             await self._message.edit(view=view)
             return
-        none = discord.AllowedMentions.none()
-        if self._logo is None:
-            self._message = await channel.send(view=view, allowed_mentions=none)
-            return
-        logo = discord.File(self._logo, filename=LOGO_FILE)
-        self._message = await channel.send(view=view, file=logo, allowed_mentions=none)
+        self._message = await channel.send(
+            view=view, allowed_mentions=discord.AllowedMentions.none()
+        )

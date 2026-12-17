@@ -1,6 +1,6 @@
 """Route each clan stream event to its relay container, closing the other one first.
 
-A member line joins the game chat container, a chat command answers in its own
+A member line, from the game or from Discord, joins the game chat container, a chat command answers in its own
 message, and a clan event joins the E1 event container. Whichever container the
 event does not join closes, so each container holds one unbroken run.
 """
@@ -57,12 +57,16 @@ class RelayRouter:
             await self.close_all()
             await answer_chat_command(command, channel, self._load_names)
             return
-        await self.event_stream.close()
         player = clean_text(data.get("player_name", data.get("sender", "Unknown")))
         rank = data.get("rank") or await roster_rank(self._valkey, player)
         line = relay_line(
             self._emojis().markup(rank), player, data.get("raw_message", "")
         )
+        await self.add_chat_line(line)
+
+    async def add_chat_line(self, line: str) -> None:
+        """Put a game or Discord chat line in the game chat container."""
+        await self.event_stream.close()
         await self.game_stream.add(line)
 
     async def event(

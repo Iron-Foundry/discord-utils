@@ -1,7 +1,8 @@
 """A member's relay channel message: refused without a linked RSN, else sent to the game.
 
 The bot removes the member's message either way. A linked member's message goes to
-the game through api-backend and is reposted in the Discord to game container.
+the game through api-backend and is reposted in the game chat container, with the
+Discord icon in place of a rank icon.
 """
 
 from __future__ import annotations
@@ -50,8 +51,12 @@ async def relay_member_message(
     rsn, rank = info
     text = message.content or IMAGE_ONLY
     guild_id = message.guild.id if message.guild else 0
-    payload = {"sender": rsn, "rank": rank, "message": text, "guild_id": guild_id}
+    payload = {
+        "sender": rsn,
+        "rank": rank,
+        "message": text,
+        "guild_id": guild_id,
+        "message_id": message.id,
+    }
     await service.publish_to_game(json.dumps(payload))
-    await service.discord_stream.add(
-        relay_line(service.rank_emojis.markup(rank), rsn, text)
-    )
+    await service.router.add_chat_line(relay_line(service.discord_emoji, rsn, text))

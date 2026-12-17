@@ -1,25 +1,22 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 from typing import Any
 
 import discord
 from loguru import logger
 from valkey.asyncio import Valkey
 
+from chat_events.discord_emoji import sync_discord_emoji
 from chat_events.event_stream import ClanEventStream
 from chat_events.models import ClanEventsConfig
 from chat_events.online_poster import OnlinePoster
 from chat_events.rank_emoji_sync import sync_rank_emojis
 from chat_events.rank_emojis import RankEmojis, rank_emojis
-from chat_events.relay_container import discord_chat_view, needs_new
 from chat_events.relay_router import RelayRouter
-from chat_events.relay_stream import RelayStream
 from chat_events.repository import PgChatEventsRepository
 from core.service_base import Service
 
-LOGO = Path(__file__).parent / "assets" / "discord_to_osrs.webp"
 ROSTER_RANKS_KEY = "foundry:clansocket:ranks"
 
 
@@ -57,9 +54,7 @@ class ChatEventsService(Service):
             lambda: self.rank_emojis,
             self.router.close_all,
         )
-        self.discord_stream = RelayStream[str](
-            self._relay_channel, discord_chat_view, needs_new, LOGO
-        )
+        self.discord_emoji = ""
 
     async def initialize(self) -> None:
         """Load config, ensure tables, and create the consumer group."""
@@ -71,8 +66,9 @@ class ChatEventsService(Service):
         logger.info("ChatEventsService: initialized")
 
     async def post_ready(self) -> None:
-        """Ready the rank emojis, then start the stream consumer."""
+        """Ready the rank and Discord emojis, then start the stream consumer."""
         await self._load_rank_emojis()
+        self.discord_emoji = await sync_discord_emoji(self._client)
         self._consumer_task = asyncio.create_task(
             self._stream.consume(), name="clan-events-consumer"
         )
