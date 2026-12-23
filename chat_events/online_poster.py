@@ -1,6 +1,6 @@
 """Post the online status message every 30 minutes, then clear the online set.
 
-api-backend fills `foundry:clansocket:online` from `login_state` frames
+api-backend fills `foundry:clansocket:online` from `identity` and `LOGGED_IN` frames
 (`app/services/clansocket/online.py`): account hash -> RSN, empty when hidden.
 """
 
